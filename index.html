@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Coach — Manajemen Klasemen</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen p-4 sm:p-8">
+    <div class="max-w-2xl mx-auto space-y-6">
+        
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-slate-200 pb-4">
+            <div>
+                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Panel Coach</h1>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">Tambah, edit, atau hapus pemain. Perubahan langsung sinkron ke web public.</p>
+            </div>
+            <a href="index.html" target="_blank" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:text-blue-600 transition-colors shadow-sm">
+                Lihat Web Publik ↗
+            </a>
+        </div>
+
+        <!-- Form Tambah Pemain Baru -->
+        <div class="bg-white border border-slate-200 p-5 sm:p-6 rounded-2xl shadow-sm space-y-4">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900">+ Tambah Pemain Baru</h2>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="sm:col-span-2">
+                    <label class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Nama Pemain</label>
+                    <input type="text" id="newName" placeholder="Contoh: Rian" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:border-blue-600 outline-none">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Poin Awal</label>
+                    <input type="number" id="newPoints" placeholder="0" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:border-blue-600 outline-none">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Deskripsi / Tipe Main</label>
+                <input type="text" id="newDesc" placeholder="Contoh: Smash keras • Attack" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:border-blue-600 outline-none">
+            </div>
+
+            <button onclick="addNewPlayer()" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl transition-colors shadow-sm">
+                Simpan ke Database
+            </button>
+        </div>
+
+        <!-- Daftar Pemain & Manajemen -->
+        <div class="bg-white border border-slate-200 p-5 sm:p-6 rounded-2xl shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900">Daftar Pemain Terdaftar</h2>
+                <span id="playerCount" class="text-xs text-slate-500 font-medium">Memuat...</span>
+            </div>
+
+            <!-- List Pemain -->
+            <div id="adminPlayerList" class="space-y-3">
+                <div class="p-6 text-center text-slate-400 text-xs">Memuat data dari database...</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Firebase SDK & Script Admin -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, doc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDB3nrVTnIBkkB_u1IZpzrq3L1Gxo50oHo",
+            authDomain: "bultang-a69df.firebaseapp.com",
+            projectId: "bultang-a69df",
+            storageBucket: "bultang-a69df.firebasestorage.app",
+            messagingSenderId: "133715457324",
+            appId: "1:133715457324:web:1cfb48dc3c28a07e11e889",
+            measurementId: "G-M616TW5NF3"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const listContainer = document.getElementById("adminPlayerList");
+        const countBadge = document.getElementById("playerCount");
+
+        // Realtime listener untuk panel coach
+        onSnapshot(collection(db, "players"), (snapshot) => {
+            let players = [];
+            snapshot.forEach((docSnap) => {
+                players.push({ id: docSnap.id, ...docSnap.data() });
+            });
+
+            countBadge.textContent = `${players.length} Pemain`;
+
+            if (players.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="text-center py-10 border border-dashed border-slate-200 rounded-xl">
+                        <p class="text-sm font-semibold text-slate-600">Belum ada pemain di database</p>
+                        <p class="text-xs text-slate-400 mt-1">Gunakan form di atas untuk menambah pemain pertama.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // Urutkan berdasarkan poin tertinggi
+            players.sort((a, b) => (b.points || 0) - (a.points || 0));
+
+            listContainer.innerHTML = players.map((player) => `
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="px-2.5 py-1 rounded-md bg-blue-100 text-blue-700 font-bold text-xs">
+                            ID: ${player.id.substring(0, 6)}...
+                        </span>
+                        <button onclick="window.removePlayer('${player.id}')" class="text-xs text-red-600 hover:text-red-700 font-semibold transition-colors">
+                            Hapus Pemain
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Nama</label>
+                            <input type="text" id="name_${player.id}" value="${player.name || ''}" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-blue-600 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Poin</label>
+                            <input type="number" id="points_${player.id}" value="${player.points || 0}" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-bold text-blue-600 focus:border-blue-600 outline-none">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Deskripsi</label>
+                        <input type="text" id="desc_${player.id}" value="${player.desc || ''}" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs text-slate-600 focus:border-blue-600 outline-none">
+                    </div>
+
+                    <button onclick="window.savePlayerUpdate('${player.id}')" class="w-full py-2 bg-slate-200 hover:bg-blue-600 hover:text-white text-slate-700 font-semibold text-xs rounded-lg transition-colors">
+                        Update Data Pemain Ini
+                    </button>
+                </div>
+            `).join('');
+        });
+
+        // Fungsi Global untuk Tombol Tambah
+        window.addNewPlayer = async function() {
+            const name = document.getElementById("newName").value.trim();
+            const points = parseInt(document.getElementById("newPoints").value) || 0;
+            const desc = document.getElementById("newDesc").value.trim();
+
+            if (!name) {
+                alert("Nama pemain wajib diisi!");
+                return;
+            }
+
+            try {
+                await addDoc(collection(db, "players"), { name, points, desc });
+                document.getElementById("newName").value = "";
+                document.getElementById("newPoints").value = "";
+                document.getElementById("newDesc").value = "";
+            } catch (e) {
+                console.error("Error adding document: ", e);
+                alert("Gagal menambahkan pemain.");
+            }
+        };
+
+        // Fungsi Global untuk Update Data Pemain
+        window.savePlayerUpdate = async function(id) {
+            const name = document.getElementById(`name_${id}`).value.trim();
+            const points = parseInt(document.getElementById(`points_${id}`).value) || 0;
+            const desc = document.getElementById(`desc_${id}`).value.trim();
+
+            try {
+                await updateDoc(doc(db, "players", id), { name, points, desc });
+                alert("Data pemain berhasil diperbarui!");
+            } catch (e) {
+                console.error("Error updating document: ", e);
+                alert("Gagal memperbarui data.");
+            }
+        };
+
+        // Fungsi Global untuk Hapus Pemain
+        window.removePlayer = async function(id) {
+            if (confirm("Yakin ingin menghapus pemain ini dari database?")) {
+                try {
+                    await deleteDoc(doc(db, "players", id));
+                } catch (e) {
+                    console.error("Error deleting document: ", e);
+                    alert("Gagal menghapus pemain.");
+                }
+            }
+        };
+    </script>
+</body>
+</html>
